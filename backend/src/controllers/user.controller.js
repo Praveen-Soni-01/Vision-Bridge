@@ -106,8 +106,8 @@
 import httpStatus from "http-status";
 import { User } from "../models/user.model.js";
 import bcrypt from "bcryptjs";
-import crypto from "crypto";
 import { Meeting } from "../models/meeting.model.js";
+import jwt from "jsonwebtoken";
 
 const login = async (req, res) => {
     const { username, password } = req.body;
@@ -125,10 +125,7 @@ const login = async (req, res) => {
         const isPasswordCorrect = await bcrypt.compare(password, user.password);
 
         if (isPasswordCorrect) {
-            const token = crypto.randomBytes(20).toString("hex");
-
-            user.token = token;
-            await user.save();
+            const token = jwt.sign({ username: user.username, name: user.name }, "MY_SECRET_KEY_12345", { expiresIn: "10d" });
 
             return res.status(httpStatus.OK).json({ token: token });
         } else {
@@ -169,11 +166,8 @@ const register = async (req, res) => {
 
 
 const getUserHistory = async (req, res) => {
-    const { token } = req.query;
-
     try {
-        const user = await User.findOne({ token: token });
-        const meetings = await Meeting.find({ user_id: user.username });
+        const meetings = await Meeting.find({ user_id: req.user.username });
 
         res.json(meetings);
 
@@ -184,13 +178,11 @@ const getUserHistory = async (req, res) => {
 
 
 const addToHistory = async (req, res) => {
-    const { token, meeting_code } = req.body;
+    const { meeting_code } = req.body;
 
     try {
-        const user = await User.findOne({ token: token });
-
         const newMeeting = new Meeting({
-            user_id: user.username,
+            user_id: req.user.username,
             meetingCode: meeting_code
         });
 
